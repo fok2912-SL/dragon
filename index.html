@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>排球即時分析 · 平面球場對位版 v8</title>
+  <title>排球即時分析 · 平面球場對位版 v10</title>
   <style>
     :root {
       --bg: #FCF9EC;
@@ -577,7 +577,10 @@
 
         <div class="bar-header" style="margin-top:8px">
           <span id="usRotLabel">我方輪次</span>
-          <button class="mini-btn" onclick="rotateSide('us', 1)">↻ 我方轉位</button>
+          <div class="btn-group">
+            <button class="btn-clear-sm" onclick="resetRotations()">重設 R1</button>
+            <button class="mini-btn" onclick="rotateSide('us', 1)">↻ 我方轉位</button>
+          </div>
         </div>
         <div class="chip-row" id="usRotChips"></div>
       </div>
@@ -585,7 +588,10 @@
       <div class="bar-card">
         <div class="bar-header">
           <span>同頁輸入 R1 初始企位（改完即時更新球場）</span>
-          <button class="mini-btn" onclick="toggleLineupEditor()" id="toggleEditorBtn">收起輸入</button>
+          <div class="btn-group">
+            <button class="btn-clear-sm" onclick="clearLineups()">清空企位</button>
+            <button class="mini-btn" onclick="toggleLineupEditor()" id="toggleEditorBtn">收起輸入</button>
+          </div>
         </div>
         <div id="lineupEditorBody">
           <div class="lineup-editor">
@@ -612,8 +618,9 @@
               </div>
             </div>
           </div>
-          <div class="inline-libero-row">
-            <input id="liberoNumInput" placeholder="自由人 L 號碼 (e.g. 15)" onchange="saveLiberoConfig()" />
+          <div class="inline-libero-row" style="grid-template-columns: 1fr 1fr 1.4fr;">
+            <input id="liberoNumInput" placeholder="L1 號碼 (e.g. 15)" onchange="saveLiberoConfig()" />
+            <input id="liberoNum2Input" placeholder="L2 號碼 (選填)" onchange="saveLiberoConfig()" />
             <input id="liberoTargetsInput" placeholder="替換對象 MB (e.g. 10,12)" onchange="saveLiberoConfig()" />
           </div>
         </div>
@@ -740,11 +747,11 @@
       </div>
 
       <div class="bar-card">
-        <div class="bar-header"><span>自由人 (L) 獨立數據</span></div>
+        <div class="bar-header"><span>雙自由人 (L1 / L2) 獨立數據</span></div>
         <div class="table-wrap" style="margin-bottom:0">
           <table>
             <thead>
-              <tr><th>號碼</th><th>一傳到位率</th><th>防守起波</th><th>失誤/失分</th></tr>
+              <tr><th>號碼</th><th>一傳到位率</th><th>總接發</th><th>防守起波</th><th>失誤/失分</th></tr>
             </thead>
             <tbody id="liberoStatsBody"></tbody>
           </table>
@@ -771,6 +778,7 @@
       liberoAuto: true,
       showEditor: true,
       liberoNum: '15',
+      liberoNum2: '',
       liberoTargets: ['10', '12'],
       serveSide: 'us',
       statSide: 'us',
@@ -870,10 +878,20 @@
 
     function getRotatedZones(arr, rot) { const shift = (rot - 1) % 6, out = []; for (let i = 0; i < 6; i++) out.push(arr[(i + shift) % 6]); return out; }
     function applyLiberoToZones(zones) {
-      if (!state.liberoAuto || !state.liberoNum) return zones.map(v => ({ val: v, isL: false }));
+      const lList = getLiberoList();
+      if (!state.liberoAuto || !lList.length) return zones.map(v => ({ val: v, isL: false }));
+      const lLabel = lList.length > 1 ? `L#${lList[0].num}/${lList[1].num}` : `L#${lList[0].num}`;
       const backIdx = [0, 4, 5];
-      return zones.map((val, idx) => backIdx.includes(idx) && state.liberoTargets.includes(String(val).trim()) ? { val: `L#${state.liberoNum}`, isL: true } : { val, isL: false });
+      return zones.map((val, idx) => backIdx.includes(idx) && state.liberoTargets.includes(String(val).trim()) ? { val: lLabel, isL: true } : { val, isL: false });
     }
+    function resetRotations() {
+      state.usRot = 1;
+      state.oppRot = 1;
+      saveState();
+      renderAll();
+      showToast('兩隊輪次已重設為 R1');
+    }
+
     function rotateSide(side, delta) { if (side === 'us') state.usRot = ((state.usRot - 1 + delta + 6) % 6) + 1; else state.oppRot = ((state.oppRot - 1 + delta + 6) % 6) + 1; saveState(); renderAll(); }
     function toggleAutoRot() { state.autoRot = !state.autoRot; saveState(); renderAll(); }
     function toggleLiberoAuto() { state.liberoAuto = !state.liberoAuto; saveState(); renderAll(); showToast(state.liberoAuto ? 'L 後排替換：開' : 'L 後排替換：關'); }
@@ -919,17 +937,49 @@
       saveState(); renderAll(); showToast('已復原上一球');
     }
 
+    function clearLineups() {
+      if (!confirm('確定清空兩隊 R1 初始企位並重設輪次至 R1 嗎？')) return;
+      state.usLineup = ['', '', '', '', '', ''];
+      state.oppLineup = ['', '', '', '', '', ''];
+      state.usRot = 1;
+      state.oppRot = 1;
+      saveState();
+      syncInputsOnce();
+      renderAll();
+      showToast('已清空輪次企位並重設為 R1');
+    }
+
     function saveLineupsLive() {
       state.usLineup = [0,1,2,3,4,5].map(i => (document.getElementById('usZ'+i)?.value || '').trim() || '-');
       state.oppLineup = [0,1,2,3,4,5].map(i => (document.getElementById('oppZ'+i)?.value || '').trim() || '-');
       saveState(); renderCourt();
     }
 
+    function isLiberoNum(num) {
+      const s = String(num || '').trim();
+      if (!s) return false;
+      return s === String(state.liberoNum || '').trim() || s === String(state.liberoNum2 || '').trim();
+    }
+
+    function getLiberoList() {
+      const list = [];
+      if (String(state.liberoNum || '').trim()) list.push({ label: 'L1', num: String(state.liberoNum).trim() });
+      if (String(state.liberoNum2 || '').trim() && String(state.liberoNum2).trim() !== String(state.liberoNum || '').trim()) {
+        list.push({ label: 'L2', num: String(state.liberoNum2).trim() });
+      }
+      return list;
+    }
+
     function saveLiberoConfig() {
-      state.liberoNum = document.getElementById('liberoNumInput').value.trim() || '15';
+      state.liberoNum = document.getElementById('liberoNumInput').value.trim();
+      state.liberoNum2 = document.getElementById('liberoNum2Input').value.trim();
       state.liberoTargets = document.getElementById('liberoTargetsInput').value.split(',').map(s => s.trim()).filter(Boolean);
-      if (!state.players.some(p => p.num === state.liberoNum)) state.players.unshift({ num: state.liberoNum, pos: 'L', isLibero: true });
-      saveState(); renderAll(); renderRosters(); showToast('已更新自由人設定');
+      getLiberoList().forEach(l => {
+        if (!state.players.some(p => String(p.num) === l.num)) {
+          state.players.unshift({ num: l.num, pos: 'L', isLibero: true });
+        }
+      });
+      saveState(); renderAll(); renderRosters(); showToast('已更新雙自由人設定');
     }
 
     function addRosterPlayer(side) {
@@ -942,8 +992,13 @@
       if (list.some(p => String(p.num) === num)) { showToast('此號碼已存在'); return; }
       list.push({ num, pos, isLibero: pos === 'L' });
       if (side === 'us' && pos === 'L') {
-        state.liberoNum = num;
-        document.getElementById('liberoNumInput').value = num;
+        if (!state.liberoNum) {
+          state.liberoNum = num;
+          if (document.getElementById('liberoNumInput')) document.getElementById('liberoNumInput').value = num;
+        } else if (!state.liberoNum2 && String(state.liberoNum) !== num) {
+          state.liberoNum2 = num;
+          if (document.getElementById('liberoNum2Input')) document.getElementById('liberoNum2Input').value = num;
+        }
       }
       numEl.value = '';
       saveState();
@@ -958,7 +1013,9 @@
       if (side === 'us') {
         state.players = [];
         state.liberoNum = '';
-        document.getElementById('liberoNumInput').value = '';
+        state.liberoNum2 = '';
+        if (document.getElementById('liberoNumInput')) document.getElementById('liberoNumInput').value = '';
+        if (document.getElementById('liberoNum2Input')) document.getElementById('liberoNum2Input').value = '';
       } else {
         state.oppPlayers = [];
       }
@@ -983,7 +1040,7 @@
     function renderRosters() {
       document.getElementById('usRosterCount').textContent = `${state.players.length} 人`;
       document.getElementById('usRosterChips').innerHTML = state.players.map((p, idx) =>
-        `<span class="r-tag ${p.num===state.liberoNum?'libero':''}">#${p.num} <small style="color:var(--muted)">${p.pos}</small><button onclick="removeRosterPlayer('us', ${idx})" title="移除">×</button></span>`
+        `<span class="r-tag ${isLiberoNum(p.num)?'libero':''}">#${p.num} <small style="color:var(--muted)">${p.pos}</small><button onclick="removeRosterPlayer('us', ${idx})" title="移除">×</button></span>`
       ).join('') || '<span style="font-size:11px;color:var(--muted)">未有球員</span>';
 
       document.getElementById('oppRosterCount').textContent = `${state.oppPlayers.length} 人`;
@@ -1004,6 +1061,7 @@
       document.getElementById('teamUsInput').value = state.teamUs || '';
       document.getElementById('teamOppInput').value = state.teamOpp || '';
       document.getElementById('liberoNumInput').value = state.liberoNum || '';
+      if (document.getElementById('liberoNum2Input')) document.getElementById('liberoNum2Input').value = state.liberoNum2 || '';
       document.getElementById('liberoTargetsInput').value = (state.liberoTargets || []).join(',');
       [0,1,2,3,4,5].forEach(i => {
         const u = document.getElementById('usZ'+i), o = document.getElementById('oppZ'+i);
@@ -1026,7 +1084,7 @@
 
       document.getElementById('playerGrid').innerHTML = activeList.length
         ? activeList.map(p => {
-            const isL = state.statSide === 'us' && p.num === state.liberoNum;
+            const isL = state.statSide === 'us' && isLiberoNum(p.num);
             const oppCls = state.statSide === 'them' ? 'opp-p-btn' : '';
             const selCls = String(state.selectedPlayer) === String(p.num) ? 'selected' : '';
             return `<button class="p-btn ${isL?'libero-btn':''} ${oppCls} ${selCls}" onclick="state.selectedPlayer='${p.num}';saveState();renderRecordTab()">#${p.num}<span>${isL?'LIBERO':p.pos}</span></button>`;
@@ -1062,12 +1120,15 @@
         const cls = d < 0 ? 'style="background:#FCECEB;color:#B8423E;font-weight:700"' : (d > 0 ? 'style="background:#E8F5EE;color:#2B7A5B;font-weight:700"' : '');
         return `<td ${cls}>${c.us}-${c.them}</td>`;
       }).join('')}</tr>`).join('');
-      const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === String(state.liberoNum));
-      const recAll = lev.filter(e => e.cat === 'rec');
-      const recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
-      const digUp = lev.filter(e => e.cat === 'dig' && e.type === 'up').length;
-      const errCnt = lev.filter(e => e.type === '0' || e.type === 'err').length;
-      document.getElementById('liberoStatsBody').innerHTML = `<tr><td><strong>L#${state.liberoNum}</strong></td><td>${recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-'}</td><td>${digUp}</td><td>${errCnt}</td></tr>`;
+      const lList = getLiberoList();
+      document.getElementById('liberoStatsBody').innerHTML = lList.length ? lList.map(l => {
+        const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === l.num);
+        const recAll = lev.filter(e => e.cat === 'rec');
+        const recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
+        const digUp = lev.filter(e => e.cat === 'dig' && e.type === 'up').length;
+        const errCnt = lev.filter(e => e.type === '0' || e.type === 'err').length;
+        return `<tr><td><strong>${l.label}#${l.num}</strong></td><td>${recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-'}</td><td>${recAll.length}</td><td>${digUp}</td><td>${errCnt}</td></tr>`;
+      }).join('') : '<tr><td colspan="5" style="color:var(--muted)">未設定自由人號碼</td></tr>';
     }
 
     function exportMatchCSV() {
@@ -1079,8 +1140,13 @@
         [], ['局數', us, opp]
       ];
       [1,2,3,4,5].forEach(s => rows.push([`Set ${s}`, state.scores[s].us, state.scores[s].them]));
-      const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === String(state.liberoNum)), recAll = lev.filter(e => e.cat === 'rec'), recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
-      rows.push([], ['自由人 (L) 數據', '一傳到位率', '防守起波', '失誤/失分'], [`L#${state.liberoNum}`, recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-', lev.filter(e => e.cat === 'dig' && e.type === 'up').length, lev.filter(e => e.type === '0' || e.type === 'err').length]);
+      rows.push([], ['自由人 (L) 數據', '一傳到位率', '總接發', '防守起波', '失誤/失分']);
+      getLiberoList().forEach(l => {
+        const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === l.num);
+        const recAll = lev.filter(e => e.cat === 'rec');
+        const recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
+        rows.push([`${l.label}#${l.num}`, recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-', recAll.length, lev.filter(e => e.cat === 'dig' && e.type === 'up').length, lev.filter(e => e.type === '0' || e.type === 'err').length]);
+      });
       rows.push([], [`${us} R \\ ${opp} R 對位矩陣`, 'R1', 'R2', 'R3', 'R4', 'R5', 'R6']);
       [1,2,3,4,5,6].forEach(u => rows.push([`R${u}`, ...[1,2,3,4,5,6].map(o => { const c = state.matrix[`${u}-${o}`] || { us:0, them:0 }; return `${c.us}-${c.them}`; })]));
       const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
