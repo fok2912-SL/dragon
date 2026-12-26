@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>排球即時分析 · 平面球場對位版 v8</title>
+  <style>
+    :root {
+      --bg: #FCF9EC;
+      --card: #FFFFFF;
+      --primary: #1F4E46;
+      --accent: #C9A24B;
+      --accent-soft: #F7F1DF;
+      --text: #1F2D2A;
+      --muted: #667572;
+      --danger: #B8423E;
+      --danger-soft: #FCECEB;
+      --ok: #2B7A5B;
+      --ok-soft: #E8F5EE;
+      --warn: #C4811F;
+      --warn-soft: #FEF5E6;
+      --border: #E5DEC9;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0 0 84px 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+      line-height: 1.4;
+    }
+
+    /* Sticky Topbar */
+    .topbar {
+      background: var(--primary);
+      color: #FCF9EC;
+      padding: 10px 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 10px rgba(31,78,70,0.2);
+    }
+
+    .topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .app-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+    .btn-ghost {
+      background: rgba(255,255,255,0.14);
+      color: #FCF9EC;
+      border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .score-board {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      background: rgba(255,255,255,0.09);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .score-box { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .score-label { font-size: 11px; opacity: 0.92; font-weight: 700; max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .serve-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin: 0 3px; opacity: 0; vertical-align: middle; }
+    .serve-dot.on { opacity: 1; }
+
+    .score-num { font-size: 26px; font-weight: 800; color: #FCF9EC; min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+    .score-ctrl { display: flex; flex-direction: column; gap: 2px; }
+    .s-btn {
+      width: 24px; height: 19px; border: none; border-radius: 4px;
+      background: rgba(255,255,255,0.22); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .vs-badge { font-size: 11px; font-weight: 700; color: var(--accent); text-align: center; }
+
+    .container { max-width: 640px; margin: 0 auto; padding: 10px; }
+
+    .bar-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Inline Team Names */
+    .team-inputs {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 6px;
+    }
+    .team-inputs input {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #FCF9EC;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+    }
+
+    /* Chips & Mini Buttons */
+    .chip-row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .chip {
+      flex: 1; min-width: 40px; text-align: center; padding: 6px 4px;
+      border-radius: 7px; border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .chip.active { background: var(--primary); color: #FCF9EC; border-color: var(--primary); }
+    .chip.rot-active { background: var(--accent); color: #1F2D2A; border-color: var(--accent); }
+    .chip.opp-active { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+    .mini-btn {
+      background: var(--accent-soft); color: #7D5E18; border: 1px solid var(--accent);
+      border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .mini-btn.toggle-on { background: var(--ok-soft); color: var(--ok); border-color: #9ED0B9; }
+    .mini-btn.libero-on { background: var(--primary); color: #FCF9EC; border-color: var(--primary); }
+
+    /* Stat Side Toggle */
+    .side-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .side-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .side-toggle button.active-us {
+      background: var(--primary);
+      color: #FCF9EC;
+    }
+    .side-toggle button.active-them {
+      background: var(--danger);
+      color: #FFFFFF;
+    }
+
+    /* 2D Flat Volleyball Court */
+    .court-wrapper {
+      background: #E9DEC2;
+      border: 2px solid #1F4E46;
+      border-radius: 10px;
+      padding: 6px;
+      margin-top: 6px;
+    }
+
+    .court-label-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 4px;
+      color: var(--text);
+    }
+
+    .court-half-2d {
+      background: #F4EFE0;
+      border: 1.5px solid #1F4E46;
+      border-radius: 6px;
+      padding: 6px;
+      position: relative;
+    }
+
+    .court-half-2d.opp {
+      background: #F9EFEF;
+      border-color: var(--danger);
+    }
+
+    .court-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .court-row:last-child { margin-bottom: 0; }
+
+    .attack-line {
+      height: 0;
+      border-top: 1.5px dashed rgba(31,78,70,0.45);
+      margin: 4px 0 6px;
+    }
+    .court-half-2d.opp .attack-line {
+      border-top-color: rgba(184,66,62,0.45);
+    }
+
+    .net-bar {
+      height: 18px;
+      margin: 6px -6px;
+      background: repeating-linear-gradient(
+        90deg,
+        #1F4E46 0px,
+        #1F4E46 6px,
+        #FCF9EC 6px,
+        #FCF9EC 8px
+      );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .net-tag {
+      background: #1F4E46;
+      color: #FCF9EC;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 1px 8px;
+      border-radius: 99px;
+    }
+
+    .player-disc {
+      background: #FFFFFF;
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      padding: 6px 2px;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .player-disc.opp-disc { border-color: var(--danger); }
+    .player-disc.libero-disc {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #6B4F11;
+    }
+    .player-disc.serve-pos {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+    .player-disc .p-val { font-size: 13px; font-weight: 800; line-height: 1.1; }
+    .player-disc .p-zone { font-size: 9px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+    /* Same-page Lineup Editor */
+    .lineup-editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .lineup-col {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+    }
+    .lineup-col-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--primary);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .lineup-col.opp .lineup-col-title { color: var(--danger); }
+    .lineup-3x2 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .lineup-3x2 input {
+      width: 100%;
+      padding: 5px 2px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text);
+    }
+
+    .inline-libero-row {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .inline-libero-row input {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #FCF9EC;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Dedicated Quick Stat Page Styles */
+    .full-player-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+    .p-btn {
+      padding: 10px 4px;
+      min-height: 54px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .p-btn.libero-btn { border-color: var(--accent); background: var(--accent-soft); }
+    .p-btn.opp-p-btn { border-color: #E7B8B5; background: #FFF8F7; color: var(--danger); }
+    .p-btn span { display: block; font-size: 10px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+    .p-btn.selected { background: var(--primary); color: #FCF9EC; border-color: var(--primary); }
+    .p-btn.selected.opp-p-btn { background: var(--danger); color: #FFFFFF; border-color: var(--danger); }
+    .p-btn.selected span { color: rgba(255,255,255,0.88); }
+
+    .action-group { margin-bottom: 10px; }
+    .action-group:last-child { margin-bottom: 0; }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0 0 5px 0;
+    }
+
+    .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .action-grid.cols-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+
+    .a-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 13px 4px;
+      min-height: 54px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      line-height: 1.15;
+    }
+    .a-btn:active { transform: scale(0.95); }
+    .a-btn small { font-size: 10px; font-weight: 500; opacity: 0.85; white-space: nowrap; }
+
+    .a-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid #BCE0CF; }
+    .a-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #F2D7A8; }
+    .a-bad { background: var(--danger-soft); color: var(--danger); border: 1px solid #ECC0BD; }
+    .a-neutral { background: #F0EFEA; color: #3D4A47; border: 1px solid #DDD9CC; }
+
+    .selected-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    /* Roster Management on Page 3 */
+    .roster-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .roster-form input, .roster-form select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #FCF9EC;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .btn-add {
+      background: var(--primary);
+      color: #FCF9EC;
+      border: none;
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-add.opp { background: var(--danger); }
+    .btn-clear-sm {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #ECC0BD;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .roster-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .r-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .r-tag.libero { background: var(--accent-soft); border-color: var(--accent); color: #6B4F11; }
+    .r-tag.opp { background: var(--danger-soft); border-color: #ECC0BD; color: var(--danger); }
+    .r-tag button {
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      padding: 0 2px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .toast {
+      position: fixed; top: 118px; left: 50%; transform: translateX(-50%);
+      background: rgba(31,78,70,0.95); color: #FCF9EC; padding: 6px 14px;
+      border-radius: 20px; font-size: 12px; font-weight: 700; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+
+    .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
+    th, td { padding: 7px 5px; border-bottom: 1px solid #EFEADF; white-space: nowrap; }
+    th { background: #F4EFE0; color: var(--primary); font-weight: 700; }
+
+    .btn-accent { background: var(--accent); color: #1F2D2A; border: none; border-radius: 10px; padding: 11px; font-size: 13px; font-weight: 700; cursor: pointer; width: 100%; margin-top: 8px; }
+    .btn-danger-outline { background: #fff; color: var(--danger); border: 1.5px solid var(--danger); border-radius: 10px; padding: 10px; font-size: 12px; font-weight: 700; cursor: pointer; width: 100%; margin-top: 8px; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 30;
+    }
+    .nav-btn { background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700; padding: 4px 0; cursor: pointer; }
+    .nav-btn.active { color: var(--primary); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="app-title" id="headerMatchTitle">🏐 Dragon Volleyball Team vs 對手</div>
+      <div class="top-actions">
+        <button class="btn-ghost" onclick="toggleServeSide()">發球權切換</button>
+        <button class="btn-ghost" onclick="undoLast()">↩ 復原</button>
+      </div>
+    </div>
+    <div class="score-board">
+      <div class="score-box">
+        <div class="score-label" id="labelTeamUs">Dragon<span class="serve-dot on" id="serveUsDot"></span></div>
+        <div class="score-num" id="scoreUs">0</div>
+        <div class="score-ctrl">
+          <button class="s-btn" onclick="pointScored('us', true)">+</button>
+          <button class="s-btn" onclick="adjScore('us', -1)">-</button>
+        </div>
+      </div>
+      <div class="vs-badge" id="currentSetBadge">SET 1</div>
+      <div class="score-box">
+        <div class="score-ctrl">
+          <button class="s-btn" onclick="pointScored('them', true)">+</button>
+          <button class="s-btn" onclick="adjScore('them', -1)">-</button>
+        </div>
+        <div class="score-num" id="scoreThem">0</div>
+        <div class="score-label" id="labelTeamOpp"><span class="serve-dot" id="serveThemDot"></span>對手</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="toast" id="toast">已記錄</div>
+
+  <main class="container">
+    <!-- TAB 1: COURT & ROTATIONS -->
+    <section id="tab-court">
+      <div class="bar-card">
+        <div class="bar-header">
+          <span>隊名設定</span>
+          <div class="btn-group">
+            <button class="mini-btn toggle-on" id="autoRotBtn" onclick="toggleAutoRot()">自動轉位：開</button>
+            <button class="mini-btn libero-on" id="liberoToggleBtn" onclick="toggleLiberoAuto()">L 替換：開</button>
+          </div>
+        </div>
+        <div class="team-inputs">
+          <input id="teamUsInput" placeholder="我方隊名" oninput="saveTeamNames()" />
+          <span style="font-size:11px;font-weight:800;color:var(--muted)">VS</span>
+          <input id="teamOppInput" placeholder="對手隊名" oninput="saveTeamNames()" />
+        </div>
+        <div class="chip-row" style="margin-top:6px" id="setChips"></div>
+      </div>
+
+      <div class="bar-card">
+        <div class="bar-header">
+          <span id="oppRotLabel">對手輪次</span>
+          <button class="mini-btn" onclick="rotateSide('them', 1)">↻ 對手轉位</button>
+        </div>
+        <div class="chip-row" id="oppRotChips" style="margin-bottom:6px"></div>
+
+        <div class="court-wrapper">
+          <div class="court-label-bar">
+            <span id="oppCourtTitle" style="color:var(--danger)">對手半場 (Opp R1)</span>
+            <span style="color:var(--muted)">▲ 後排 · ▼ 前排</span>
+          </div>
+          <div class="court-half-2d opp">
+            <div class="court-row" id="oppBackRow"></div>
+            <div class="attack-line"></div>
+            <div class="court-row" id="oppFrontRow"></div>
+          </div>
+
+          <div class="net-bar"><span class="net-tag">NET · 球網對位</span></div>
+
+          <div class="court-half-2d">
+            <div class="court-row" id="usFrontRow"></div>
+            <div class="attack-line"></div>
+            <div class="court-row" id="usBackRow"></div>
+          </div>
+          <div class="court-label-bar">
+            <span id="usCourtTitle" style="color:var(--primary)">我方半場 (R1)</span>
+            <span style="color:var(--muted)">▲ 前排 · ▼ 後排</span>
+          </div>
+        </div>
+
+        <div class="bar-header" style="margin-top:8px">
+          <span id="usRotLabel">我方輪次</span>
+          <button class="mini-btn" onclick="rotateSide('us', 1)">↻ 我方轉位</button>
+        </div>
+        <div class="chip-row" id="usRotChips"></div>
+      </div>
+
+      <div class="bar-card">
+        <div class="bar-header">
+          <span>同頁輸入 R1 初始企位（改完即時更新球場）</span>
+          <button class="mini-btn" onclick="toggleLineupEditor()" id="toggleEditorBtn">收起輸入</button>
+        </div>
+        <div id="lineupEditorBody">
+          <div class="lineup-editor">
+            <div class="lineup-col">
+              <div class="lineup-col-title" id="usEditorTitle">我方 (Z4·Z3·Z2 / Z5·Z6·Z1)</div>
+              <div class="lineup-3x2">
+                <input id="usZ3" placeholder="Z4" oninput="saveLineupsLive()" />
+                <input id="usZ2" placeholder="Z3" oninput="saveLineupsLive()" />
+                <input id="usZ1" placeholder="Z2" oninput="saveLineupsLive()" />
+                <input id="usZ4" placeholder="Z5" oninput="saveLineupsLive()" />
+                <input id="usZ5" placeholder="Z6" oninput="saveLineupsLive()" />
+                <input id="usZ0" placeholder="Z1" oninput="saveLineupsLive()" />
+              </div>
+            </div>
+            <div class="lineup-col opp">
+              <div class="lineup-col-title" id="oppEditorTitle">對手 (Z1·Z6·Z5 / Z2·Z3·Z4)</div>
+              <div class="lineup-3x2">
+                <input id="oppZ0" placeholder="Z1" oninput="saveLineupsLive()" />
+                <input id="oppZ5" placeholder="Z6" oninput="saveLineupsLive()" />
+                <input id="oppZ4" placeholder="Z5" oninput="saveLineupsLive()" />
+                <input id="oppZ1" placeholder="Z2" oninput="saveLineupsLive()" />
+                <input id="oppZ2" placeholder="Z3" oninput="saveLineupsLive()" />
+                <input id="oppZ3" placeholder="Z4" oninput="saveLineupsLive()" />
+              </div>
+            </div>
+          </div>
+          <div class="inline-libero-row">
+            <input id="liberoNumInput" placeholder="自由人 L 號碼 (e.g. 15)" onchange="saveLiberoConfig()" />
+            <input id="liberoTargetsInput" placeholder="替換對象 MB (e.g. 10,12)" onchange="saveLiberoConfig()" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DEDICATED QUICK STAT ENTRY & PLAYER SELECTOR -->
+    <section id="tab-record" class="hidden">
+      <div class="bar-card">
+        <div class="bar-header">
+          <span>選擇球員（自動同步完整名單）</span>
+          <div class="side-toggle">
+            <button id="toggleStatUs" class="active-us" onclick="setStatSide('us')">我方</button>
+            <button id="toggleStatThem" onclick="setStatSide('them')">對手</button>
+          </div>
+        </div>
+        <div class="full-player-grid" id="playerGrid"></div>
+      </div>
+
+      <div class="bar-card">
+        <div class="selected-banner">
+          <span id="selectedTeamLabel">目前記錄：我方</span>
+          <span style="color:var(--primary);font-size:15px" id="selectedPlayerLabel">#15</span>
+        </div>
+
+        <div class="action-group">
+          <div class="section-title">發球 (Serve)</div>
+          <div class="action-grid">
+            <button class="a-btn a-ok" onclick="recordStat('serve','ace','self')">Ace<small>得分+1</small></button>
+            <button class="a-btn a-neutral" onclick="recordStat('serve','in',null)">到位<small>無加分</small></button>
+            <button class="a-btn a-bad" onclick="recordStat('serve','err','other')">失誤<small>失分+1</small></button>
+          </div>
+        </div>
+
+        <div class="action-group">
+          <div class="section-title">一傳 (Receive)</div>
+          <div class="action-grid cols-4">
+            <button class="a-btn a-ok" onclick="recordStat('rec','3',null)">#<small>3分完美</small></button>
+            <button class="a-btn a-ok" onclick="recordStat('rec','2',null)">+<small>2分到位</small></button>
+            <button class="a-btn a-warn" onclick="recordStat('rec','1',null)">0<small>1分修正</small></button>
+            <button class="a-btn a-bad" onclick="recordStat('rec','0','other')">-<small>失分</small></button>
+          </div>
+        </div>
+
+        <div class="action-group">
+          <div class="section-title">進攻 (Attack)</div>
+          <div class="action-grid cols-4">
+            <button class="a-btn a-ok" onclick="recordStat('atk','kill','self')">Kill<small>得分</small></button>
+            <button class="a-btn a-neutral" onclick="recordStat('atk','in',null)">起波<small>對方救起</small></button>
+            <button class="a-btn a-bad" onclick="recordStat('atk','blk','other')">被攔<small>失分</small></button>
+            <button class="a-btn a-bad" onclick="recordStat('atk','err','other')">失誤<small>失分</small></button>
+          </div>
+        </div>
+
+        <div class="action-group">
+          <div class="section-title">攔網 / 防守 (Block / Dig)</div>
+          <div class="action-grid">
+            <button class="a-btn a-ok" onclick="recordStat('blk','kill','self')">攔死<small>得分</small></button>
+            <button class="a-btn a-warn" onclick="recordStat('blk','touch',null)">撐起<small>Touch</small></button>
+            <button class="a-btn a-neutral" onclick="recordStat('dig','up',null)">起波<small>Dig</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ROSTERS, MATRIX & CSV EXPORT -->
+    <section id="tab-stats" class="hidden">
+      <div class="bar-card">
+        <div class="bar-header">
+          <span id="usRosterTitle">我方完整球員名單</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="color:var(--muted);font-weight:500" id="usRosterCount">0 人</span>
+            <button class="btn-clear-sm" onclick="clearRoster('us')">一鍵清空</button>
+          </div>
+        </div>
+        <div class="roster-form">
+          <input id="usNewNum" placeholder="號碼 (e.g. 9)" inputmode="numeric" />
+          <select id="usNewPos">
+            <option value="OH">OH 主攻</option>
+            <option value="MB">MB 快攻</option>
+            <option value="OP">OP 接應</option>
+            <option value="S">S 二傳</option>
+            <option value="L">L 自由人</option>
+            <option value="SUB">SUB 後備</option>
+          </select>
+          <button class="btn-add" onclick="addRosterPlayer('us')">新增</button>
+        </div>
+        <div class="roster-chips" id="usRosterChips"></div>
+      </div>
+
+      <div class="bar-card">
+        <div class="bar-header">
+          <span id="oppRosterTitle" style="color:var(--danger)">對手完整球員名單</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="color:var(--muted);font-weight:500" id="oppRosterCount">0 人</span>
+            <button class="btn-clear-sm" onclick="clearRoster('them')">一鍵清空</button>
+          </div>
+        </div>
+        <div class="roster-form">
+          <input id="oppNewNum" placeholder="號碼 (e.g. 5)" inputmode="numeric" />
+          <select id="oppNewPos">
+            <option value="OH">OH 主攻</option>
+            <option value="MB">MB 快攻</option>
+            <option value="OP">OP 接應</option>
+            <option value="S">S 二傳</option>
+            <option value="L">L 自由人</option>
+            <option value="SUB">SUB 後備</option>
+          </select>
+          <button class="btn-add opp" onclick="addRosterPlayer('them')">新增</button>
+        </div>
+        <div class="roster-chips" id="oppRosterChips"></div>
+      </div>
+
+      <div class="bar-card">
+        <div class="bar-header"><span id="matrixTitle">輪次對位得失分矩陣</span></div>
+        <div class="table-wrap" style="margin-bottom:0">
+          <table>
+            <thead>
+              <tr><th>我方 \ 對手</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th><th>R6</th></tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bar-card">
+        <div class="bar-header"><span>自由人 (L) 獨立數據</span></div>
+        <div class="table-wrap" style="margin-bottom:0">
+          <table>
+            <thead>
+              <tr><th>號碼</th><th>一傳到位率</th><th>防守起波</th><th>失誤/失分</th></tr>
+            </thead>
+            <tbody id="liberoStatsBody"></tbody>
+          </table>
+        </div>
+        <button class="btn-accent" onclick="exportMatchCSV()">⬇ 匯出 CSV（隊名 + 球員名單 + 對位矩陣）</button>
+        <button class="btn-danger-outline" onclick="resetMatch()">清除本場比數與紀錄</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('court', this)">平面球場</button>
+    <button class="nav-btn" onclick="switchTab('record', this)">快按記數據</button>
+    <button class="nav-btn" onclick="switchTab('stats', this)">名單 / 矩陣</button>
+  </nav>
+
+  <script>
+    const KEY = 'vb_court_2d_v7';
+    const defaultState = {
+      teamUs: 'Dragon Volleyball Team',
+      teamOpp: '對手',
+      currentSet: 1,
+      autoRot: true,
+      liberoAuto: true,
+      showEditor: true,
+      liberoNum: '15',
+      liberoTargets: ['10', '12'],
+      serveSide: 'us',
+      statSide: 'us',
+      usRot: 1,
+      oppRot: 1,
+      selectedPlayer: '15',
+      players: [
+        { num: '15', pos: 'L', isLibero: true },
+        { num: '1', pos: 'S' }, { num: '4', pos: 'OH' }, { num: '7', pos: 'OH' },
+        { num: '8', pos: 'OP' }, { num: '10', pos: 'MB' }, { num: '12', pos: 'MB' },
+        { num: '18', pos: 'SUB' }
+      ],
+      oppPlayers: [
+        { num: '1', pos: 'S' }, { num: '2', pos: 'OH' }, { num: '5', pos: 'MB' },
+        { num: '8', pos: 'OP' }, { num: '11', pos: 'OH' }, { num: '14', pos: 'MB' }
+      ],
+      usLineup: ['1', '8', '10', '4', '7', '12'],
+      oppLineup: ['1', '8', '5', '2', '11', '14'],
+      scores: { 1:{us:0,them:0}, 2:{us:0,them:0}, 3:{us:0,them:0}, 4:{us:0,them:0}, 5:{us:0,them:0} },
+      events: [],
+      matrix: {}
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.oppPlayers)) parsed.oppPlayers = JSON.parse(JSON.stringify(defaultState.oppPlayers));
+          if (!parsed.statSide) parsed.statSide = 'us';
+          return { ...defaultState, ...parsed };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+    function saveState() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 1400);
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (tab === 'stats') renderStats();
+      if (tab === 'record') renderRecordTab();
+    }
+
+    function setStatSide(side) {
+      state.statSide = side;
+      const list = side === 'us' ? state.players : state.oppPlayers;
+      if (list.length && !list.some(p => String(p.num) === String(state.selectedPlayer))) {
+        state.selectedPlayer = list[0].num;
+      } else if (!list.length) {
+        state.selectedPlayer = '';
+      }
+      saveState();
+      renderRecordTab();
+    }
+
+    function toggleLineupEditor() { state.showEditor = !state.showEditor; saveState(); renderEditorVisibility(); }
+    function renderEditorVisibility() {
+      const body = document.getElementById('lineupEditorBody');
+      const btn = document.getElementById('toggleEditorBtn');
+      body.classList.toggle('hidden', !state.showEditor);
+      btn.textContent = state.showEditor ? '收起輸入' : '展開輸入';
+    }
+
+    function saveTeamNames() {
+      state.teamUs = document.getElementById('teamUsInput').value.trim() || '我方';
+      state.teamOpp = document.getElementById('teamOppInput').value.trim() || '對手';
+      saveState(); renderTeamLabels();
+    }
+
+    function renderTeamLabels() {
+      const us = state.teamUs || '我方', opp = state.teamOpp || '對手';
+      document.getElementById('headerMatchTitle').textContent = `🏐 ${us} vs ${opp}`;
+      document.getElementById('labelTeamUs').innerHTML = `${us}<span class="serve-dot ${state.serveSide==='us'?'on':''}"></span>`;
+      document.getElementById('labelTeamOpp').innerHTML = `<span class="serve-dot ${state.serveSide==='them'?'on':''}"></span>${opp}`;
+      document.getElementById('usRotLabel').textContent = `${us} 輪次 (R1–R6)`;
+      document.getElementById('oppRotLabel').textContent = `${opp} 輪次 (R1–R6)`;
+      document.getElementById('usCourtTitle').textContent = `${us} 半場 (R${state.usRot})`;
+      document.getElementById('oppCourtTitle').textContent = `${opp} 半場 (R${state.oppRot})`;
+      document.getElementById('usEditorTitle').textContent = `${us} (前 4·3·2 / 後 5·6·1)`;
+      document.getElementById('oppEditorTitle').textContent = `${opp} (後 1·6·5 / 前 2·3·4)`;
+      document.getElementById('usRosterTitle').textContent = `${us} 完整球員名單`;
+      document.getElementById('oppRosterTitle').textContent = `${opp} 完整球員名單`;
+      document.getElementById('matrixTitle').textContent = `輪次對位得失分矩陣（${us} R × ${opp} R）`;
+    }
+
+    function getRotatedZones(arr, rot) { const shift = (rot - 1) % 6, out = []; for (let i = 0; i < 6; i++) out.push(arr[(i + shift) % 6]); return out; }
+    function applyLiberoToZones(zones) {
+      if (!state.liberoAuto || !state.liberoNum) return zones.map(v => ({ val: v, isL: false }));
+      const backIdx = [0, 4, 5];
+      return zones.map((val, idx) => backIdx.includes(idx) && state.liberoTargets.includes(String(val).trim()) ? { val: `L#${state.liberoNum}`, isL: true } : { val, isL: false });
+    }
+    function rotateSide(side, delta) { if (side === 'us') state.usRot = ((state.usRot - 1 + delta + 6) % 6) + 1; else state.oppRot = ((state.oppRot - 1 + delta + 6) % 6) + 1; saveState(); renderAll(); }
+    function toggleAutoRot() { state.autoRot = !state.autoRot; saveState(); renderAll(); }
+    function toggleLiberoAuto() { state.liberoAuto = !state.liberoAuto; saveState(); renderAll(); showToast(state.liberoAuto ? 'L 後排替換：開' : 'L 後排替換：關'); }
+    function toggleServeSide() { state.serveSide = state.serveSide === 'us' ? 'them' : 'us'; saveState(); renderAll(); }
+    function adjScore(side, delta) { const sc = state.scores[state.currentSet]; sc[side] = Math.max(0, sc[side] + delta); saveState(); renderAll(); }
+
+    function pointScored(winner, fromManual) {
+      const prevServe = state.serveSide, key = `${state.usRot}-${state.oppRot}`;
+      if (!state.matrix[key]) state.matrix[key] = { us: 0, them: 0 };
+      state.scores[state.currentSet][winner]++; state.matrix[key][winner]++;
+      let extra = '';
+      if (state.autoRot && winner !== prevServe) {
+        if (winner === 'us') { rotateSide('us', 1); extra = ` · ${state.teamUs} 轉 R${state.usRot}`; }
+        else { rotateSide('them', 1); extra = ` · ${state.teamOpp} 轉 R${state.oppRot}`; }
+        state.serveSide = winner;
+      }
+      saveState(); renderAll();
+      if (fromManual) showToast(`${winner === 'us' ? state.teamUs : state.teamOpp} +1${extra}`);
+      return extra;
+    }
+
+    function recordStat(cat, type, outcome) {
+      if (!state.selectedPlayer) { showToast('請先選擇球員'); return; }
+      let winnerSide = null;
+      if (outcome === 'self') winnerSide = state.statSide;
+      else if (outcome === 'other') winnerSide = state.statSide === 'us' ? 'them' : 'us';
+
+      const prevState = JSON.stringify({ scores: state.scores, usRot: state.usRot, oppRot: state.oppRot, serveSide: state.serveSide, matrix: state.matrix });
+      state.events.push({
+        id: Date.now(), set: state.currentSet, usRot: state.usRot, oppRot: state.oppRot,
+        side: state.statSide, player: state.selectedPlayer, cat, type, winnerSide, prevState
+      });
+      const extra = winnerSide ? pointScored(winnerSide, false) : (saveState(), '');
+      const teamTag = state.statSide === 'us' ? state.teamUs : state.teamOpp;
+      showToast(`${teamTag} #${state.selectedPlayer} ${cat}:${type}${extra}`);
+    }
+
+    function undoLast() {
+      const last = state.events.pop();
+      if (!last || !last.prevState) { showToast('沒有可復原紀錄'); return; }
+      const snap = JSON.parse(last.prevState);
+      state.scores = snap.scores; state.usRot = snap.usRot; state.oppRot = snap.oppRot; state.serveSide = snap.serveSide; state.matrix = snap.matrix;
+      saveState(); renderAll(); showToast('已復原上一球');
+    }
+
+    function saveLineupsLive() {
+      state.usLineup = [0,1,2,3,4,5].map(i => (document.getElementById('usZ'+i)?.value || '').trim() || '-');
+      state.oppLineup = [0,1,2,3,4,5].map(i => (document.getElementById('oppZ'+i)?.value || '').trim() || '-');
+      saveState(); renderCourt();
+    }
+
+    function saveLiberoConfig() {
+      state.liberoNum = document.getElementById('liberoNumInput').value.trim() || '15';
+      state.liberoTargets = document.getElementById('liberoTargetsInput').value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!state.players.some(p => p.num === state.liberoNum)) state.players.unshift({ num: state.liberoNum, pos: 'L', isLibero: true });
+      saveState(); renderAll(); renderRosters(); showToast('已更新自由人設定');
+    }
+
+    function addRosterPlayer(side) {
+      const numEl = document.getElementById(side === 'us' ? 'usNewNum' : 'oppNewNum');
+      const posEl = document.getElementById(side === 'us' ? 'usNewPos' : 'oppNewPos');
+      const num = numEl.value.trim();
+      const pos = posEl.value;
+      if (!num) { showToast('請輸入球員號碼'); return; }
+      const list = side === 'us' ? state.players : state.oppPlayers;
+      if (list.some(p => String(p.num) === num)) { showToast('此號碼已存在'); return; }
+      list.push({ num, pos, isLibero: pos === 'L' });
+      if (side === 'us' && pos === 'L') {
+        state.liberoNum = num;
+        document.getElementById('liberoNumInput').value = num;
+      }
+      numEl.value = '';
+      saveState();
+      renderAll();
+      renderRosters();
+      showToast(`已新增 #${num} (${pos})`);
+    }
+
+    function clearRoster(side) {
+      const name = side === 'us' ? (state.teamUs || '我方') : (state.teamOpp || '對手');
+      if (!confirm(`確定要一鍵清空「${name}」所有球員名單嗎？`)) return;
+      if (side === 'us') {
+        state.players = [];
+        state.liberoNum = '';
+        document.getElementById('liberoNumInput').value = '';
+      } else {
+        state.oppPlayers = [];
+      }
+      if (state.statSide === side) state.selectedPlayer = '';
+      saveState();
+      renderAll();
+      renderRosters();
+      showToast(`已清空 ${name} 球員名單`);
+    }
+
+    function removeRosterPlayer(side, idx) {
+      const list = side === 'us' ? state.players : state.oppPlayers;
+      const removed = list.splice(idx, 1)[0];
+      if (state.statSide === side && state.selectedPlayer === removed.num) {
+        state.selectedPlayer = list[0]?.num || '';
+      }
+      saveState();
+      renderAll();
+      renderRosters();
+    }
+
+    function renderRosters() {
+      document.getElementById('usRosterCount').textContent = `${state.players.length} 人`;
+      document.getElementById('usRosterChips').innerHTML = state.players.map((p, idx) =>
+        `<span class="r-tag ${p.num===state.liberoNum?'libero':''}">#${p.num} <small style="color:var(--muted)">${p.pos}</small><button onclick="removeRosterPlayer('us', ${idx})" title="移除">×</button></span>`
+      ).join('') || '<span style="font-size:11px;color:var(--muted)">未有球員</span>';
+
+      document.getElementById('oppRosterCount').textContent = `${state.oppPlayers.length} 人`;
+      document.getElementById('oppRosterChips').innerHTML = state.oppPlayers.map((p, idx) =>
+        `<span class="r-tag opp">#${p.num} <small style="opacity:.8">${p.pos}</small><button onclick="removeRosterPlayer('them', ${idx})" title="移除">×</button></span>`
+      ).join('') || '<span style="font-size:11px;color:var(--muted)">未有球員</span>';
+    }
+
+    function renderCourt() {
+      const usZ = applyLiberoToZones(getRotatedZones(state.usLineup, state.usRot)), oppZ = getRotatedZones(state.oppLineup, state.oppRot);
+      document.getElementById('oppBackRow').innerHTML = [0,5,4].map(i => `<div class="player-disc opp-disc ${state.serveSide==='them' && i===0 ? 'serve-pos' : ''}"><div class="p-val">${oppZ[i]}</div><div class="p-zone">Z${i+1}</div></div>`).join('');
+      document.getElementById('oppFrontRow').innerHTML = [1,2,3].map(i => `<div class="player-disc opp-disc"><div class="p-val">${oppZ[i]}</div><div class="p-zone">Z${i+1}</div></div>`).join('');
+      document.getElementById('usFrontRow').innerHTML = [3,2,1].map(i => `<div class="player-disc"><div class="p-val">${usZ[i].val}</div><div class="p-zone">Z${i+1}</div></div>`).join('');
+      document.getElementById('usBackRow').innerHTML = [4,5,0].map(i => `<div class="player-disc ${usZ[i].isL?'libero-disc':''} ${state.serveSide==='us' && i===0 ? 'serve-pos' : ''}"><div class="p-val">${usZ[i].val}</div><div class="p-zone">Z${i+1}</div></div>`).join('');
+    }
+
+    function syncInputsOnce() {
+      document.getElementById('teamUsInput').value = state.teamUs || '';
+      document.getElementById('teamOppInput').value = state.teamOpp || '';
+      document.getElementById('liberoNumInput').value = state.liberoNum || '';
+      document.getElementById('liberoTargetsInput').value = (state.liberoTargets || []).join(',');
+      [0,1,2,3,4,5].forEach(i => {
+        const u = document.getElementById('usZ'+i), o = document.getElementById('oppZ'+i);
+        if (u) u.value = state.usLineup[i] || '';
+        if (o) o.value = state.oppLineup[i] || '';
+      });
+    }
+
+    function renderRecordTab() {
+      const tUs = document.getElementById('toggleStatUs');
+      const tThem = document.getElementById('toggleStatThem');
+      tUs.className = state.statSide === 'us' ? 'active-us' : '';
+      tThem.className = state.statSide === 'them' ? 'active-them' : '';
+
+      const activeList = state.statSide === 'us' ? state.players : state.oppPlayers;
+      const teamName = state.statSide === 'us' ? (state.teamUs || '我方') : (state.teamOpp || '對手');
+      document.getElementById('selectedTeamLabel').textContent = `目前記錄：${teamName}`;
+      document.getElementById('selectedPlayerLabel').textContent = state.selectedPlayer ? `#${state.selectedPlayer}` : '未選';
+      document.getElementById('selectedPlayerLabel').style.color = state.statSide === 'us' ? 'var(--primary)' : 'var(--danger)';
+
+      document.getElementById('playerGrid').innerHTML = activeList.length
+        ? activeList.map(p => {
+            const isL = state.statSide === 'us' && p.num === state.liberoNum;
+            const oppCls = state.statSide === 'them' ? 'opp-p-btn' : '';
+            const selCls = String(state.selectedPlayer) === String(p.num) ? 'selected' : '';
+            return `<button class="p-btn ${isL?'libero-btn':''} ${oppCls} ${selCls}" onclick="state.selectedPlayer='${p.num}';saveState();renderRecordTab()">#${p.num}<span>${isL?'LIBERO':p.pos}</span></button>`;
+          }).join('')
+        : '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);text-align:center;padding:16px 0;">未有球員，請於「名單 / 矩陣」頁新增</div>';
+    }
+
+    function renderAll() {
+      renderTeamLabels(); renderEditorVisibility();
+      const sc = state.scores[state.currentSet];
+      document.getElementById('scoreUs').textContent = sc.us;
+      document.getElementById('scoreThem').textContent = sc.them;
+      document.getElementById('currentSetBadge').textContent = `SET ${state.currentSet}`;
+      const autoBtn = document.getElementById('autoRotBtn');
+      autoBtn.textContent = `自動轉位：${state.autoRot ? '開' : '關'}`;
+      autoBtn.classList.toggle('toggle-on', state.autoRot);
+      const lBtn = document.getElementById('liberoToggleBtn');
+      lBtn.textContent = `L 替換：${state.liberoAuto ? '開' : '關'}`;
+      lBtn.classList.toggle('libero-on', state.liberoAuto);
+      document.getElementById('setChips').innerHTML = [1,2,3,4,5].map(s => `<div class="chip ${state.currentSet===s?'active':''}" onclick="state.currentSet=${s};saveState();renderAll()">Set ${s}</div>`).join('');
+      document.getElementById('usRotChips').innerHTML = [1,2,3,4,5,6].map(r => `<div class="chip ${state.usRot===r?'rot-active':''}" onclick="state.usRot=${r};saveState();renderAll()">R${r}</div>`).join('');
+      document.getElementById('oppRotChips').innerHTML = [1,2,3,4,5,6].map(r => `<div class="chip ${state.oppRot===r?'opp-active':''}" onclick="state.oppRot=${r};saveState();renderAll()">R${r}</div>`).join('');
+      renderCourt();
+      renderRecordTab();
+    }
+
+    function renderStats() {
+      renderTeamLabels();
+      renderRosters();
+      document.getElementById('matrixBody').innerHTML = [1,2,3,4,5,6].map(u => `<tr><td><strong>R${u}</strong></td>${[1,2,3,4,5,6].map(o => {
+        const c = state.matrix[`${u}-${o}`] || { us:0, them:0 };
+        const d = c.us - c.them;
+        const cls = d < 0 ? 'style="background:#FCECEB;color:#B8423E;font-weight:700"' : (d > 0 ? 'style="background:#E8F5EE;color:#2B7A5B;font-weight:700"' : '');
+        return `<td ${cls}>${c.us}-${c.them}</td>`;
+      }).join('')}</tr>`).join('');
+      const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === String(state.liberoNum));
+      const recAll = lev.filter(e => e.cat === 'rec');
+      const recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
+      const digUp = lev.filter(e => e.cat === 'dig' && e.type === 'up').length;
+      const errCnt = lev.filter(e => e.type === '0' || e.type === 'err').length;
+      document.getElementById('liberoStatsBody').innerHTML = `<tr><td><strong>L#${state.liberoNum}</strong></td><td>${recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-'}</td><td>${digUp}</td><td>${errCnt}</td></tr>`;
+    }
+
+    function exportMatchCSV() {
+      const us = (state.teamUs || '我方').replace(/,/g, ' '), opp = (state.teamOpp || '對手').replace(/,/g, ' '), today = new Date().toISOString().slice(0, 10);
+      const rows = [
+        ['賽事日期', today], ['我方隊名', us], ['對手隊名', opp],
+        [`${us} 球員名單`, state.players.map(p => `#${p.num}(${p.pos})`).join(' ')],
+        [`${opp} 球員名單`, state.oppPlayers.map(p => `#${p.num}(${p.pos})`).join(' ')],
+        [], ['局數', us, opp]
+      ];
+      [1,2,3,4,5].forEach(s => rows.push([`Set ${s}`, state.scores[s].us, state.scores[s].them]));
+      const lev = state.events.filter(e => (e.side || 'us') === 'us' && String(e.player) === String(state.liberoNum)), recAll = lev.filter(e => e.cat === 'rec'), recGood = recAll.filter(e => e.type === '3' || e.type === '2').length;
+      rows.push([], ['自由人 (L) 數據', '一傳到位率', '防守起波', '失誤/失分'], [`L#${state.liberoNum}`, recAll.length ? Math.round((recGood / recAll.length) * 100) + '%' : '-', lev.filter(e => e.cat === 'dig' && e.type === 'up').length, lev.filter(e => e.type === '0' || e.type === 'err').length]);
+      rows.push([], [`${us} R \\ ${opp} R 對位矩陣`, 'R1', 'R2', 'R3', 'R4', 'R5', 'R6']);
+      [1,2,3,4,5,6].forEach(u => rows.push([`R${u}`, ...[1,2,3,4,5,6].map(o => { const c = state.matrix[`${u}-${o}`] || { us:0, them:0 }; return `${c.us}-${c.them}`; })]));
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `vb_court_matchup_${today}.csv`; a.click(); URL.revokeObjectURL(url); showToast('已下載 CSV 戰報');
+    }
+
+    function resetMatch() {
+      if (!confirm('確定清除本場比數、紀錄同對位矩陣？（球員名單會保留）')) return;
+      state.scores = { 1:{us:0,them:0}, 2:{us:0,them:0}, 3:{us:0,them:0}, 4:{us:0,them:0}, 5:{us:0,them:0} };
+      state.events = []; state.matrix = {}; state.usRot = 1; state.oppRot = 1;
+      saveState(); renderAll(); renderStats(); showToast('已清除本場紀錄');
+    }
+
+    syncInputsOnce(); renderAll();
+  </script>
+</body>
+</html>
